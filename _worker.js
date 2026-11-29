@@ -1,7 +1,7 @@
 export default {
   async fetch(request, env) {
-    // ✅ تم تحديث الدومين والبورت هنا
-    const TARGET_HOST = "http://de26.spaceify.eu:26510/";
+    // ✅ تم استخدام دومين اللوحة والبورت 4022
+    const TARGET_HOST = "http://panel.aurexofc.space:4022/";
     const incomingUrl = new URL(request.url);
 
     const targetUrl = new URL(  
@@ -30,8 +30,8 @@ export default {
         if (val) newHeaders.set(h, val);  
       });  
 
-      // ✅ تحديث الهيدر ليطابق الدومين الجديد والبورت
-      newHeaders.set("host", "de26.spaceify.eu:26510");  
+      // ✅ تحديث الهيدر ليطابق الدومين والبورت
+      newHeaders.set("host", "panel.aurexofc.space:4022");  
 
       if (!newHeaders.has("user-agent")) {  
         newHeaders.set("user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");  

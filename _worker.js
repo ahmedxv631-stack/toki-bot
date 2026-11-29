@@ -1,10 +1,9 @@
 export default {
   async fetch(request, env) {
-    // ✅ تم التحديث بناءً على البيانات الجديدة: eu5-node وبورت 25818
-    const TARGET_HOST = "http://eu5-node.xsystemshosting.com:25818/";
+    // ✅ تم تحديث الدومين والبورت هنا
+    const TARGET_HOST = "http://de26.spaceify.eu:26510/";
     const incomingUrl = new URL(request.url);
 
-    // نبني الرابط الجديد مع الحفاظ على المسار والـ query  
     const targetUrl = new URL(  
       incomingUrl.pathname + incomingUrl.search,  
       TARGET_HOST  
@@ -20,6 +19,10 @@ export default {
         "cookie",  
         "authorization",  
         "content-type",  
+        "upgrade",            
+        "sec-websocket-key",  
+        "sec-websocket-version",
+        "sec-websocket-extensions"
       ];  
 
       allowedHeaders.forEach((h) => {  
@@ -27,18 +30,15 @@ export default {
         if (val) newHeaders.set(h, val);  
       });  
 
-      // ✅ تحديث ترويسة Host لتتضمن اسم المضيف والبورت الجديد
-      newHeaders.set("host", "eu5-node.xsystemshosting.com:25818");  
+      // ✅ تحديث الهيدر ليطابق الدومين الجديد والبورت
+      newHeaders.set("host", "de26.spaceify.eu:26510");  
 
       if (!newHeaders.has("user-agent")) {  
-        newHeaders.set(  
-          "user-agent",  
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"  
-        );  
+        newHeaders.set("user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");  
       }  
 
       let body = null;  
-      if (["POST", "PUT", "PATCH"].includes(request.method)) {  
+      if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {  
         body = await request.arrayBuffer();  
       }  
 
@@ -49,7 +49,6 @@ export default {
         redirect: "manual",  
       });  
 
-      // لو السيرفر عمل redirect، نرجعه للمستخدم على الدومين الجديد  
       if (response.status >= 300 && response.status < 400) {  
         const location = response.headers.get("location");  
         if (location) {  
@@ -59,16 +58,11 @@ export default {
           } catch {  
             redirectUrl = new URL(location, targetUrl.origin);  
           }  
+          
           const fixedHeaders = new Headers(response.headers);  
-          fixedHeaders.set(  
-            "location",  
-            incomingUrl.origin + redirectUrl.pathname + redirectUrl.search  
-          );  
+          fixedHeaders.set("location", incomingUrl.origin + redirectUrl.pathname + redirectUrl.search);  
           fixedHeaders.set("Access-Control-Allow-Origin", "*");  
-          return new Response(null, {  
-            status: response.status,  
-            headers: fixedHeaders,  
-          });  
+          return new Response(null, { status: response.status, headers: fixedHeaders });  
         }  
       }  
 
@@ -77,10 +71,41 @@ export default {
       finalHeaders.delete("content-security-policy");  
       finalHeaders.delete("content-encoding");  
 
+      // ---------------------------------------------------------
+      // 🔥 تعديل الاسم في معاينة الرابط (تليجرام، فيسبوك، الخ)
+      // ---------------------------------------------------------
+      const contentType = finalHeaders.get("content-type");
+      
+      if (contentType && contentType.includes("text/html")) {
+        return new HTMLRewriter()
+          .on('title', {
+            element(element) {
+              // تقدر تغير "My Server" لأي اسم تاني عايزه
+              element.setInnerContent("My Server"); 
+            }
+          })
+          .on('meta', {
+            element(element) {
+              const property = element.getAttribute('property');
+              if (property === 'og:title' || property === 'og:site_name' || property === 'og:description') {
+                element.setAttribute('content', 'My Server');
+              }
+              if (property === 'og:image') {
+                element.remove(); 
+              }
+            }
+          })
+          .transform(new Response(response.body, {
+            status: response.status,
+            headers: finalHeaders,
+          }));
+      }
+
       return new Response(response.body, {  
         status: response.status,  
         headers: finalHeaders,  
       });  
+      
     } catch (error) {  
       return new Response("Proxy Error: " + error.message, { status: 500 });  
     }
